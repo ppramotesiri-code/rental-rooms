@@ -1,0 +1,53 @@
+// ===== แอปห้องเช่า — ตัวเก็บข้อมูลใน Google Sheets =====
+// 1) เปลี่ยนรหัสด้านล่างเป็นรหัสที่ต้องการ (แนะนำ 6 หลักขึ้นไป)
+const PIN = "ตั้งรหัสตรงนี้";
+
+const ROOMS = [["rs","ริมสวน",6],["md","ตึกกลาง",12],["kt","KTS",12]];
+
+function sheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName("data");
+  if (!sh) {
+    sh = ss.insertSheet("data");
+    const rows = [["col","id","json","updated"]];
+    ROOMS.forEach(([p,b,n]) => { for (let i=1;i<=n;i++) { const id = p+String(i).padStart(2,"0");
+      rows.push(["rooms",id,JSON.stringify({id,building:b,name:b+" "+i,order:i,rent:0,occupied:false,tenant:"",phone:"",deposit:0,moveIn:"",moveOut:"",past:[]}),new Date()]); } });
+    rows.push(["settings","main",JSON.stringify({eRate:10,wRate:10,pp:"",payee:""}),new Date()]);
+    sh.getRange(1,1,rows.length,4).setValues(rows);
+  }
+  return sh;
+}
+
+function doPost(e) {
+  let req;
+  try { req = JSON.parse(e.postData.contents); } catch (x) { return out_({error:"bad"}); }
+  if (PIN === "ตั้งรหัสตรงนี้" || String(req.pin) !== String(PIN)) { Utilities.sleep(1500); return out_({error:"pin"}); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = sheet_();
+    if (req.action === "put") {
+      if (!/^(rooms|bills|settings)$/.test(req.col) || !/^[\w-]{1,60}$/.test(req.id) || typeof req.data !== "object") return out_({error:"bad"});
+      const v = sh.getDataRange().getValues();
+      const vals = [req.col, req.id, JSON.stringify(req.data), new Date()];
+      let row = -1;
+      for (let i=1;i<v.length;i++) if (v[i][0]===req.col && v[i][1]===req.id) { row = i+1; break; }
+      if (row > 0) sh.getRange(row,1,1,4).setValues([vals]); else sh.appendRow(vals);
+    }
+    return out_(dump_(sh));
+  } finally { lock.releaseLock(); }
+}
+
+function dump_(sh) {
+  const v = sh.getDataRange().getValues(), o = {rooms:[], bills:{}, settings:null};
+  for (let i=1;i<v.length;i++) {
+    const [c,id,j] = v[i]; let d;
+    try { d = JSON.parse(j); } catch (x) { continue; }
+    if (c==="rooms") o.rooms.push(Object.assign({}, d, {id}));
+    else if (c==="bills") o.bills[id] = d;
+    else if (c==="settings" && id==="main") o.settings = d;
+  }
+  return o;
+}
+
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

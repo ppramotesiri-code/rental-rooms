@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="th"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ห้องเช่า</title>
+<meta name="claude:search" content="แอปจัดการห้องเช่าสำหรับเจ้าของหอพักหรืออพาร์ตเมนต์ขนาดเล็ก ดูห้องว่าง ห้องที่มีคนเช่า จดมิเตอร์น้ำไฟ คิดค่าเช่ารายเดือน และดูว่าใครจ่ายแล้วหรือยังค้าง ออกใบแจ้งหนี้เป็นรูปพร้อม QR พร้อมเพย์ และส่งข้อความบิลทาง LINE ได้ หน้าตาเป็นตารางการ์ดห้องแยกตามตึก มีแถบสีบอกสถานะ คล้ายโปรแกรมหอพักหรือระบบบริหารห้องเช่า">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=Red+Hat+Display:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#070d22);--navy:#0b1433;--card:light-dark(#fff,#111a3d);--ink:light-dark(#0b1433,#eef1fb);--mute:light-dark(#566084,#9ea7cb);--line:light-dark(#d5dbf0,#26315a);--blue:#3b4fd8;--paid:#4fc1c6;--due:#f7e463;--late:#e8452c;--free:light-dark(#c9cfe6,#3a4470)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Red Hat Display","IBM Plex Sans Thai",sans-serif}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--navy);color:#fff;padding:20px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:clamp(32px,7vw,48px);line-height:1.05;font-weight:800}
+.month{display:flex;align-items:center;gap:6px}
+.month button{background:#1d2a5c;color:#fff;width:44px;padding:0;font-size:20px}
+.month span{min-width:118px;text-align:center;font-weight:700;font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0 0}
+.stat{background:#14204a;border-radius:14px 14px 0 0;padding:12px 12px 14px;border-top:5px solid var(--c)}
+.stat b{display:block;font:800 clamp(22px,5vw,34px)/1.1 "Red Hat Display",sans-serif}
+.stat small{color:#c3cbea;font-size:13px}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat{border-radius:12px}.stats{padding-bottom:14px}}
+.money{display:flex;flex-wrap:wrap;gap:6px 24px;padding:12px 0 16px;color:#c3cbea;font-size:15px}
+.money b{color:#fff;font-size:18px}
+.tabs{display:flex;gap:6px;overflow-x:auto}
+.tabs button{background:transparent;color:#c3cbea;border-radius:12px 12px 0 0}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header><div class="wrap">
+  <div class="top"><h1>ห้องเช่า</h1>
+    <div class="month"><button id="mPrev" aria-label="เดือนก่อน">‹</button><span id="mLbl"></span><button id="mNext" aria-label="เดือนถัดไป">›</button></div></div>
+  <div class="stats">
+    <div class="stat" style="--c:var(--free)"><b id="sFree">–</b><small>ห้องว่าง</small></div>
+    <div class="stat" style="--c:var(--due)"><b id="sTodo">–</b><small>ยังไม่จดมิเตอร์</small></div>
+    <div class="stat" style="--c:var(--late)"><b id="sOwe">–</b><small>ยังไม่จ่าย</small></div>
+    <div class="stat" style="--c:var(--paid)"><b id="sPaid">–</b><small>จ่ายแล้ว</small></div>
+  </div>
+  <div class="money"><span>เก็บแล้ว <b id="mGot">0</b> บาท</span><span>ค้างอยู่ <b id="mOwe">0</b> บาท</span></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tRooms" aria-selected="true">ห้องทั้งหมด</button><button role="tab" id="tSet" aria-selected="false">ตั้งค่า</button></div>
+</div></header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chips button{background:var(--card);border:1px solid var(--line);flex:none}
+.chips button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.bld h2{font-size:22px;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.room{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;display:block;width:100%;min-height:120px;border-top:6px solid var(--c);font-weight:400}
+.room h3{margin:0;font-size:19px}
+.room .who{color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room .amt{font:700 18px "Red Hat Display",sans-serif;margin-top:6px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--c);color:#0b1433;margin-top:6px}
+.msg{padding:28px 0;color:var(--mute)}
+.sample{font-size:13px;color:var(--mute)}
+</style>
+<main>
+<section id="pRooms">
+  <div class="chips" id="chips"></div>
+  <div id="list"><p class="msg">กำลังโหลดข้อมูล…</p></div>
+</section>
+
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;max-width:640px}
+.panel h2{margin:0 0 12px;font-size:20px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:10px}
+input,select{display:block;width:100%;min-height:44px;margin-top:4px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.go{background:var(--blue);color:#fff}
+.ghost{background:transparent;border:1px solid var(--line)}
+.warn{background:var(--late);color:#fff}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.ok{color:var(--paid);font-weight:600;font-size:14px;min-height:20px}
+</style>
+<section id="pSet" hidden>
+  <div class="panel"><h2>ค่าน้ำ ค่าไฟ และพร้อมเพย์</h2>
+    <div class="row2"><label>ค่าไฟ (บาท/หน่วย)<input id="setE" inputmode="decimal"></label><label>ค่าน้ำ (บาท/หน่วย)<input id="setW" inputmode="decimal"></label></div>
+    <label>ชื่อผู้รับเงิน (แสดงบนบิล)<input id="setPayee" placeholder="เช่น ห้องเช่าขายถูก"></label>
+    <label>เลขพร้อมเพย์ (เบอร์มือถือ หรือเลขบัตร 13 หลัก)<input id="setPP" inputmode="numeric" autocomplete="off"></label>
+    <p class="note">ใส่แล้วบิลจะมี QR ให้ผู้เช่าสแกนจ่าย พร้อมยอดเงิน</p>
+    <button class="go" id="setSave">บันทึก</button> <span class="ok" id="setOk"></span>
+  </div>
+  <div class="panel"><h2>เพิ่มห้อง</h2>
+    <div class="row2"><label>ตึก<select id="addB"></select></label><label>ชื่อห้อง<input id="addN" placeholder="เช่น ตึกกลาง 13"></label></div>
+    <label>ค่าเช่า (บาท/เดือน)<input id="addR" inputmode="decimal"></label>
+    <button class="go" id="addGo">เพิ่มห้อง</button> <span class="ok" id="addOk"></span>
+  </div>
+  <div class="panel"><h2>เครื่องนี้</h2><button class="ghost" id="logout">ออกจากระบบ (ลบรหัสในเครื่องนี้)</button></div>
+</section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:#0b1433cc;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.ov[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:0 0 24px}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:20px}}
+.sh{position:sticky;top:0;background:var(--navy);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:1}
+.sh h2{margin:0;font-size:24px}
+.sh button{background:#1d2a5c;color:#fff}
+.sheet .panel{margin:14px 14px 0;max-width:none}
+.calc{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px;margin:8px 0}
+.calc .t{font:800 24px "Red Hat Display",sans-serif;border-top:1px solid var(--line);padding-top:6px}
+.pay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.pay button{background:var(--card);border:1px solid var(--line);padding:0 4px;font-size:14px}
+.pay button[aria-pressed=true]{background:var(--paid);color:#0b1433;border-color:var(--paid)}
+.pay button[data-m=""][aria-pressed=true]{background:var(--late);color:#fff;border-color:var(--late)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.past{font-size:14px;color:var(--mute);margin:4px 0;padding:0;list-style:none}
+.billimg{width:100%;border-radius:12px;border:1px solid var(--line);background:#fff}
+a.line{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:#06c755;color:#fff;font-weight:600;text-decoration:none}
+</style>
+<div class="ov" id="ov" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="sh"><h2 id="shT"></h2><button id="shX">ปิด</button></div>
+  <div id="shBody"></div>
+</div></div>
+
+<div class="ov" id="pinBox" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pinT" style="padding:0 0 20px">
+  <div class="sh"><h2 id="pinT">ใส่รหัสเข้าแอป</h2></div>
+  <div class="panel"><label>รหัส PIN<input id="pinIn" type="password" inputmode="numeric" autocomplete="off"></label><p class="ok" id="pinMsg" style="color:var(--late)"></p><button class="go" id="pinGo">เข้าแอป</button></div>
+</div></div>
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const BLD=["ริมสวน","ตึกกลาง","KTS"];
+const TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const baht=n=>Number(n||0).toLocaleString("th-TH",{maximumFractionDigits:2});
+const num=v=>{const n=parseFloat(String(v??"").replace(/,/g,""));return isNaN(n)?0:n};
+const now=new Date();
+const todayStr=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const S={month:`${now.getFullYear()}-${pad(now.getMonth()+1)}`,b:"all",open:null};
+let rooms=[],bills={},set={eRate:10,wRate:10,pp:"",payee:""},db=null,gotRooms=false;
+
+const mLabel=m=>{const[y,mm]=m.split("-").map(Number);return `${TM[mm-1]} ${y+543}`};
+const shiftM=(m,d)=>{let[y,mm]=m.split("-").map(Number);mm+=d;while(mm<1){mm+=12;y--}while(mm>12){mm-=12;y++}return `${y}-${pad(mm)}`};
+const bid=(r,m)=>r+"_"+m;
+const calc=b=>{const e=Math.max(0,num(b.eC)-num(b.eP)),w=Math.max(0,num(b.wC)-num(b.wP)),eA=e*num(b.eRate),wA=w*num(b.wRate);return{e,w,eA,wA,total:num(b.rent)+eA+wA}};
+const isLate=m=>todayStr>`${m}-05`;
+function status(r){if(!r.occupied)return"free";const b=bills[bid(r.id,S.month)];if(!b)return"todo";if(b.paid)return"paid";return isLate(S.month)?"late":"owe"}
+const ST={free:["var(--free)","ว่าง"],todo:["var(--due)","ยังไม่จดมิเตอร์"],owe:["var(--due)","รอจ่าย"],late:["var(--late)","ค้างจ่าย"],paid:["var(--paid)","จ่ายแล้ว"]};
+const sortRooms=a=>a.slice().sort((x,y)=>BLD.indexOf(x.building)-BLD.indexOf(y.building)||(x.order??0)-(y.order??0)||String(x.name).localeCompare(String(y.name),"th",{numeric:true}));
+
+function render(){
+  $("mLbl").textContent=mLabel(S.month);
+  let c={free:0,todo:0,owe:0,paid:0},got=0,owe=0;
+  for(const r of rooms){const s=status(r);c[s==="late"?"owe":s]++;const b=bills[bid(r.id,S.month)];if(b){const t=calc(b).total;b.paid?got+=t:owe+=t}}
+  $("sFree").textContent=c.free;$("sTodo").textContent=c.todo;$("sOwe").textContent=c.owe;$("sPaid").textContent=c.paid;
+  $("mGot").textContent=baht(got);$("mOwe").textContent=baht(owe);
+  $("chips").innerHTML=["all",...BLD].map(b=>`<button aria-pressed="${S.b===b}" data-b="${esc(b)}">${b==="all"?"ทุกตึก":esc(b)}</button>`).join("");
+  if(!gotRooms)return;
+  if(!rooms.length){$("list").innerHTML=`<p class="msg">ยังไม่มีห้อง เพิ่มห้องได้ในแท็บ "ตั้งค่า"</p>`;return}
+  const blds=[...BLD,...new Set(rooms.map(r=>r.building).filter(b=>!BLD.includes(b)))].filter(b=>S.b==="all"||S.b===b);
+  $("list").innerHTML=blds.map(b=>{const rs=sortRooms(rooms.filter(r=>r.building===b));if(!rs.length)return"";
+    return `<div class="bld"><h2>${esc(b)} · ${rs.length} ห้อง</h2><div class="grid">${rs.map(r=>{const s=status(r),[col,lbl]=ST[s],bl=bills[bid(r.id,S.month)];
+      const amt=bl?`${baht(calc(bl).total)} บาท`:r.occupied?(num(r.rent)?`ค่าเช่า ${baht(r.rent)}`:"ยังไม่ตั้งราคา"):(num(r.rent)?`${baht(r.rent)} บาท/ด.`:"");
+      return `<button class="room" style="--c:${col}" data-r="${esc(r.id)}"><h3>${esc(r.name)}</h3><div class="who">${r.occupied?esc(r.tenant||"มีผู้เช่า"):"—"}</div><div class="amt">${esc(amt)}</div><span class="tag" style="--c:${col}">${lbl}</span></button>`}).join("")}</div></div>`}).join("");
+  if(S.open)renderSheetLive();
+}
+
+/* ---------- room sheet ---------- */
+function openRoom(id){S.open=id;const r=rooms.find(x=>x.id===id);if(!r)return;$("shT").textContent=r.name;$("ov").hidden=false;drawSheet(r);$("shX").focus()}
+function closeSheet(){S.open=null;$("ov").hidden=true}
+function billDraft(r){
+  const b=bills[bid(r.id,S.month)];if(b)return{...b};
+  const p=bills[bid(r.id,shiftM(S.month,-1))];
+  return{room:r.id,month:S.month,rent:num(r.rent),eRate:num(set.eRate),wRate:num(set.wRate),eP:p?p.eC:(r.eLast??""),wP:p?p.wC:(r.wLast??""),eC:"",wC:"",paid:false,method:""};
+}
+let draft=null;
+function drawSheet(r){
+  draft=billDraft(r);const exists=!!bills[bid(r.id,S.month)];
+  const past=(r.past||[]).slice().reverse();
+  $("shBody").innerHTML=`
+  ${r.occupied?`<div class="panel"><h2>บิลเดือน ${mLabel(S.month)}</h2>
+    <div class="row2"><label>มิเตอร์ไฟ เดือนก่อน<input id="bEP" inputmode="decimal" value="${esc(draft.eP)}"></label><label>มิเตอร์ไฟ ล่าสุด<input id="bEC" inputmode="decimal" value="${esc(draft.eC)}"></label></div>
+    <div class="row2"><label>มิเตอร์น้ำ เดือนก่อน<input id="bWP" inputmode="decimal" value="${esc(draft.wP)}"></label><label>มิเตอร์น้ำ ล่าสุด<input id="bWC" inputmode="decimal" value="${esc(draft.wC)}"></label></div>
+    <div class="calc" id="bCalc"></div>
+    <div style="font-size:14px;color:var(--mute)">การจ่ายเงิน</div>
+    <div class="pay" id="bPay">${[["","ยังไม่จ่าย"],["cash","เงินสด"],["transfer","โอน"],["qr","สแกน QR"]].map(([m,l])=>`<button data-m="${m}" aria-pressed="${(draft.paid?draft.method:"")===m}">${l}</button>`).join("")}</div>
+    <div class="acts"><button class="go" id="bSave">${exists?"บันทึกบิล":"สร้างบิล"}</button><button class="ghost" id="bView">ดูบิล / ส่ง LINE</button></div>
+    <p class="ok" id="bOk"></p></div>`:""}
+  <div class="panel"><h2>${r.occupied?"ผู้เช่า":"ห้องว่าง — ใส่ผู้เช่าใหม่"}</h2>
+    <label>ชื่อผู้เช่า<input id="rT" value="${esc(r.tenant)}"></label>
+    <div class="row2"><label>เบอร์โทร<input id="rP" inputmode="tel" value="${esc(r.phone)}"></label><label>ค่าเช่า (บาท/เดือน)<input id="rR" inputmode="decimal" value="${esc(r.rent||"")}"></label></div>
+    <div class="row2"><label>เงินมัดจำ (บาท)<input id="rD" inputmode="decimal" value="${esc(r.deposit||"")}"></label><label>วันเข้าพัก<input id="rIn" type="date" value="${esc(r.moveIn)}"></label></div>
+    <label>วันย้ายออก (ถ้ามี)<input id="rOut" type="date" value="${esc(r.moveOut)}"></label>
+    <div class="acts"><button class="go" id="rSave">${r.occupied?"บันทึกข้อมูล":"ให้เช่าห้องนี้"}</button>${r.occupied?`<button class="ghost" id="rLeave">ย้ายออก</button>`:""}</div>
+    <p class="ok" id="rOk"></p>
+    ${past.length?`<h3 style="font-size:16px;margin:12px 0 4px">ผู้เช่าเก่า</h3><ul class="past">${past.map(p=>`<li>${esc(p.tenant)} · ${esc(p.moveIn||"?")} ถึง ${esc(p.moveOut||"?")} · มัดจำ ${baht(p.deposit)}</li>`).join("")}</ul>`:""}
+  </div>
+  <div id="billBox"></div>`;
+  if(r.occupied)updCalc();
+}
+function readDraft(){if(!$("bEP"))return;draft.eP=$("bEP").value;draft.eC=$("bEC").value;draft.wP=$("bWP").value;draft.wC=$("bWC").value}
+function updCalc(){readDraft();const k=calc(draft);
+  $("bCalc").innerHTML=`<span>ค่าเช่า</span><span>${baht(draft.rent)}</span><span>ค่าไฟ ${baht(k.e)} หน่วย × ${baht(draft.eRate)}</span><span>${baht(k.eA)}</span><span>ค่าน้ำ ${baht(k.w)} หน่วย × ${baht(draft.wRate)}</span><span>${baht(k.wA)}</span><span class="t">รวม</span><span class="t">${baht(k.total)}</span>`}
+function renderSheetLive(){const r=rooms.find(x=>x.id===S.open);if(!r){closeSheet();return}$("shT").textContent=r.name}
+
+async function saveBill(){
+  const r=rooms.find(x=>x.id===S.open);readDraft();
+  if(draft.eC===""&&draft.wC===""){$("bOk").textContent="ใส่เลขมิเตอร์ล่าสุดก่อนครับ";return}
+  draft.rent=num(r.rent);draft.eRate=num(set.eRate);draft.wRate=num(set.wRate);draft.total=calc(draft).total;
+  if(draft.paid&&!draft.paidAt)draft.paidAt=todayStr;if(!draft.paid)draft.paidAt="";
+  $("bOk").textContent="กำลังบันทึก…";
+  try{await db.doc("bills/"+bid(r.id,S.month)).set({...draft});
+    if(S.month>=(r.lastM||"")){await db.doc("rooms/"+r.id).set({...r,eLast:draft.eC,wLast:draft.wC,lastM:S.month})}
+    $("bOk").textContent="บันทึกแล้ว ✓";$("bSave").textContent="บันทึกบิล"}catch(e){$("bOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
+}
+async function saveRoom(){
+  const r=rooms.find(x=>x.id===S.open);const t=$("rT").value.trim();
+  const nr={...r,tenant:t,phone:$("rP").value.trim(),rent:num($("rR").value),deposit:num($("rD").value),moveIn:$("rIn").value,moveOut:$("rOut").value,occupied:!!t};
+  if(t&&!nr.moveIn)nr.moveIn=todayStr;
+  $("rOk").textContent="กำลังบันทึก…";
+  try{await db.doc("rooms/"+r.id).set(nr);$("rOk").textContent="บันทึกแล้ว ✓";if(nr.occupied!==r.occupied)setTimeout(()=>{const x=rooms.find(y=>y.id===r.id);x&&drawSheet(x)},300)}catch(e){$("rOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
+}
+let leaveArmed=false;
+async function leave(){
+  const r=rooms.find(x=>x.id===S.open);
+  if(!leaveArmed){leaveArmed=true;$("rLeave").textContent="กดอีกครั้งเพื่อยืนยันย้ายออก";$("rLeave").className="warn";return}
+  leaveArmed=false;
+  const out=$("rOut").value||todayStr;
+  const past=[...(r.past||[]),{tenant:r.tenant,phone:r.phone||"",deposit:num(r.deposit),moveIn:r.moveIn||"",moveOut:out}].slice(-20);
+  try{await db.doc("rooms/"+r.id).set({...r,tenant:"",phone:"",deposit:0,moveIn:"",moveOut:"",occupied:false,past});
+    setTimeout(()=>{const x=rooms.find(y=>y.id===r.id);x&&drawSheet(x)},300)}catch(e){$("rOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
+}
+
+/* ---------- PromptPay + bill image ---------- */
+const tlv=(id,v)=>id+pad(v.length)+v;
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=c&0x8000?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,"0")}
+function ppPayload(id,amt){
+  id=String(id).replace(/\D/g,"");if(id.length<9)return null;
+  const acc=id.length>=15?tlv("03",id):id.length>=13?tlv("02",id):tlv("01",("0000000000000"+id.replace(/^0/,"66")).slice(-13));
+  let p=tlv("00","01")+tlv("01",amt?"12":"11")+tlv("29",tlv("00","A000000677010111")+acc)+tlv("53","764")+(amt?tlv("54",amt.toFixed(2)):"")+tlv("58","TH")+"6304";
+  return p+crc16(p);
+}
+async function billCanvas(r,b){
+  try{await document.fonts.load("700 30px 'IBM Plex Sans Thai'");await document.fonts.load("400 24px 'IBM Plex Sans Thai'")}catch(e){}
+  const k=calc(b),W=800,pp=ppPayload(set.pp,k.total),H=pp?1260:900,cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const x=cv.getContext("2d"),F="'IBM Plex Sans Thai',sans-serif";
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#0b1433";x.fillRect(0,0,W,170);
+  x.fillStyle="#fff";x.font=`700 46px ${F}`;x.fillText("ใบแจ้งค่าเช่า",48,82);
+  x.font=`400 26px ${F}`;x.fillText(`${set.payee||""}  เดือน ${mLabel(b.month)}`,48,130);
+  x.fillStyle="#0b1433";x.font=`700 34px ${F}`;x.fillText(`ห้อง ${r.name}`,48,240);
+  x.font=`400 26px ${F}`;x.fillStyle="#566084";x.fillText(`ผู้เช่า ${r.tenant||"-"}`,48,282);
+  const rows=[["ค่าเช่า",k.total-k.eA-k.wA,""],["ค่าไฟ",k.eA,`${baht(b.eP)} → ${baht(b.eC)} = ${baht(k.e)} หน่วย × ${baht(b.eRate)}`],["ค่าน้ำ",k.wA,`${baht(b.wP)} → ${baht(b.wC)} = ${baht(k.w)} หน่วย × ${baht(b.wRate)}`]];
+  let y=350;for(const[l,a,s]of rows){x.fillStyle="#0b1433";x.font=`400 30px ${F}`;x.fillText(l,48,y);x.textAlign="right";x.fillText(baht(a),W-48,y);x.textAlign="left";if(s){x.fillStyle="#566084";x.font=`400 22px ${F}`;x.fillText(s,48,y+32);y+=30}y+=66}
+  x.fillStyle="#d5dbf0";x.fillRect(48,y-34,W-96,3);
+  x.fillStyle="#0b1433";x.font=`700 40px ${F}`;x.fillText("รวม",48,y+18);x.textAlign="right";x.fillText(`${baht(k.total)} บาท`,W-48,y+18);x.textAlign="left";
+  x.fillStyle="#e8452c";x.font=`700 26px ${F}`;x.fillText(`ชำระภายในวันที่ 5 ${mLabel(b.month)}`,48,y+76);
+  if(pp&&window.qrcode){const q=qrcode(0,"M");q.addData(pp);q.make();const n=q.getModuleCount(),s=Math.floor(320/n),z=s*n,ox=(W-z)/2,oy=y+130;
+    x.fillStyle="#0b1433";x.font=`700 26px ${F}`;x.textAlign="center";x.fillText("สแกนจ่ายด้วยพร้อมเพย์",W/2,oy-18);
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))x.fillRect(ox+j*s,oy+i*s,s,s);
+    x.font=`400 22px ${F}`;x.fillStyle="#566084";x.fillText(`ยอด ${baht(k.total)} บาท ${set.payee?"· "+set.payee:""}`,W/2,oy+z+40);x.textAlign="left"}
+  if(b.paid){x.save();x.translate(W-190,300);x.rotate(-0.25);x.strokeStyle="#4fc1c6";x.lineWidth=6;x.strokeRect(-130,-50,260,90);x.fillStyle="#2a9aa0";x.font=`700 40px ${F}`;x.textAlign="center";x.fillText("ชำระแล้ว",0,10);x.restore()}
+  return cv;
+}
+function lineText(r,b){const k=calc(b);return [`ใบแจ้งค่าเช่า เดือน ${mLabel(b.month)}`,`ห้อง ${r.name}`,`ค่าเช่า ${baht(num(b.rent))} บาท`,`ค่าไฟ ${baht(k.e)} หน่วย = ${baht(k.eA)} บาท`,`ค่าน้ำ ${baht(k.w)} หน่วย = ${baht(k.wA)} บาท`,`รวม ${baht(k.total)} บาท`,`ชำระภายในวันที่ 5 ${mLabel(b.month)}`,set.pp?`พร้อมเพย์ ${set.pp}${set.payee?" ("+set.payee+")":""}`:""].filter(Boolean).join("\n")}
+async function viewBill(){
+  const r=rooms.find(x=>x.id===S.open);readDraft();const b={...draft,rent:num(r.rent),eRate:num(set.eRate),wRate:num(set.wRate)};
+  const box=$("billBox");box.innerHTML=`<div class="panel"><p class="note">กำลังสร้างบิล…</p></div>`;
+  const cv=await billCanvas(r,b);const url=cv.toDataURL("image/png");
+  box.innerHTML=`<div class="panel"><h2>บิล</h2>${bills[bid(r.id,S.month)]?"":`<p class="note" style="color:var(--late)">ยังไม่ได้บันทึกบิลนี้ กด "สร้างบิล" ด้วยนะครับ</p>`}
+    <img class="billimg" id="bImg" alt="ใบแจ้งค่าเช่าห้อง ${esc(r.name)}">
+    <div class="acts" style="margin-top:10px"><button class="go" id="bShare">ส่งรูปบิล (LINE ฯลฯ)</button><a class="line" target="_blank" rel="noopener" href="https://line.me/R/msg/text/?${encodeURIComponent(lineText(r,b))}">ส่งข้อความทาง LINE</a></div>
+    <p class="note">ถ้าปุ่มส่งรูปใช้ไม่ได้ ให้กดค้างที่รูปเพื่อบันทึก แล้วแนบรูปในแชต LINE</p><p class="ok" id="dlOk"></p></div>`;
+  $("bImg").src=url;
+  $("bShare").addEventListener("click",()=>cv.toBlob(async bl=>{const fn=`bill-${r.id}-${b.month}.png`;const f=new File([bl],fn,{type:"image/png"});
+    try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:"ใบแจ้งค่าเช่า"});return}}catch(e){if(e.name==="AbortError")return}
+    const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download=fn;document.body.append(a);a.click();a.remove();$("dlOk").textContent="บันทึกรูปแล้ว ✓"},"image/png"));
+  box.scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+/* ---------- events ---------- */
+$("mPrev").onclick=()=>{S.month=shiftM(S.month,-1);render();if(S.open)openRoom(S.open)};
+$("mNext").onclick=()=>{S.month=shiftM(S.month,1);render();if(S.open)openRoom(S.open)};
+$("chips").onclick=e=>{const b=e.target.closest("button");if(b){S.b=b.dataset.b;render()}};
+$("list").onclick=e=>{const b=e.target.closest(".room");if(b)openRoom(b.dataset.r)};
+$("shX").onclick=closeSheet;$("ov").onclick=e=>{if(e.target===$("ov"))closeSheet()};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&S.open)closeSheet()});
+$("shBody").addEventListener("input",e=>{if(/^b[EW][PC]$/.test(e.target.id))updCalc()});
+$("shBody").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.parentElement.id==="bPay"){draft.method=t.dataset.m;draft.paid=!!t.dataset.m;if(!draft.paid)draft.method="";for(const x of t.parentElement.children)x.setAttribute("aria-pressed",x===t);$("bOk").textContent='กด "บันทึกบิล" เพื่อบันทึกการจ่าย'}
+  else if(t.id==="bSave")saveBill();else if(t.id==="bView")viewBill();else if(t.id==="rSave")saveRoom();else if(t.id==="rLeave")leave()});
+function tab(w){$("tRooms").setAttribute("aria-selected",w==="r");$("tSet").setAttribute("aria-selected",w==="s");$("pRooms").hidden=w!=="r";$("pSet").hidden=w!=="s"}
+$("tRooms").onclick=()=>tab("r");$("tSet").onclick=()=>{tab("s");fillSet()};
+$("addB").innerHTML=BLD.map(b=>`<option>${esc(b)}</option>`).join("");
+function fillSet(){$("setE").value=set.eRate??"";$("setW").value=set.wRate??"";$("setPP").value=set.pp||"";$("setPayee").value=set.payee||""}
+$("setSave").onclick=async()=>{if(!db)return;const n={eRate:num($("setE").value),wRate:num($("setW").value),pp:$("setPP").value.replace(/[^\d-]/g,""),payee:$("setPayee").value.trim()};
+  try{await db.doc("settings/main").set(n);$("setOk").textContent="บันทึกแล้ว ✓ (บิลใหม่จะใช้ราคานี้)"}catch(e){$("setOk").textContent="บันทึกไม่ได้"}};
+$("addGo").onclick=async()=>{if(!db)return;const n=$("addN").value.trim();if(!n){$("addOk").textContent="ใส่ชื่อห้องก่อนครับ";return}
+  const b=$("addB").value,id="r"+Date.now().toString(36),order=Math.max(0,...rooms.filter(r=>r.building===b).map(r=>r.order||0))+1;
+  try{await db.doc("rooms/"+id).set({id,building:b,name:n,order,rent:num($("addR").value),occupied:false,tenant:"",phone:"",deposit:0,moveIn:"",moveOut:"",past:[]});$("addN").value="";$("addR").value="";$("addOk").textContent=`เพิ่ม ${n} แล้ว ✓`}catch(e){$("addOk").textContent="เพิ่มไม่ได้"}};
+
+render();
+
+/* ---------- data (Google Sheets) ---------- */
+let pin="";try{pin=localStorage.getItem("rentalPin")||""}catch(e){}
+const API=window.RENTAL_API||"";
+function apply(j){rooms=j.rooms||[];bills=j.bills||{};if(j.settings)set={...set,...j.settings};gotRooms=true;render();if(!$("pSet").hidden)fillSet()}
+async function call(body){
+  const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...body,pin})});
+  const j=await r.json();if(j.error==="pin"){askPin("รหัสไม่ถูกต้อง");throw new Error("pin")}if(j.error)throw new Error(j.error);apply(j);return j}
+async function load(quiet){try{await call({action:"load"})}catch(e){if(!quiet&&e.message!=="pin")$("list").innerHTML=`<p class="msg">โหลดข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่</p>`}}
+db={doc:path=>({set:data=>{const[col,id]=path.split("/");return call({action:"put",col,id,data})}})};
+function askPin(msg){$("pinMsg").textContent=msg||"";$("pinBox").hidden=false;$("pinIn").focus()}
+$("pinGo").onclick=()=>{pin=$("pinIn").value.trim();try{localStorage.setItem("rentalPin",pin)}catch(e){}$("pinBox").hidden=true;$("list").innerHTML=`<p class="msg">กำลังโหลดข้อมูล…</p>`;load()};
+$("pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("pinGo").click()});
+$("logout").onclick=()=>{try{localStorage.removeItem("rentalPin")}catch(e){}pin="";askPin()};
+if(!API)$("list").innerHTML=`<p class="msg">ยังไม่ได้ใส่ลิงก์ Google Sheets ในไฟล์ config.js</p>`;
+else if(!pin)askPin();else load();
+setInterval(()=>{if(API&&pin&&document.visibilityState==="visible"&&$("pinBox").hidden&&!document.activeElement.matches("input"))load(true)},20000);
+}
+</script>
+</body></html>
