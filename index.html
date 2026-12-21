@@ -179,9 +179,9 @@ function billDraft(r){
   const p=bills[bid(r.id,shiftM(S.month,-1))];
   return{room:r.id,month:S.month,rent:num(r.rent),eRate:num(set.eRate),wRate:num(set.wRate),eP:p?p.eC:(r.eLast??""),wP:p?p.wC:(r.wLast??""),eC:"",wC:"",paid:false,method:""};
 }
-let draft=null;
+let draft=null,leaveArmed=false;
 function drawSheet(r){
-  draft=billDraft(r);const exists=!!bills[bid(r.id,S.month)];
+  leaveArmed=false;draft=billDraft(r);const exists=!!bills[bid(r.id,S.month)];
   const past=(r.past||[]).slice().reverse();
   $("shBody").innerHTML=`
   ${r.occupied?`<div class="panel"><h2>บิลเดือน ${mLabel(S.month)}</h2>
@@ -192,12 +192,12 @@ function drawSheet(r){
     <div class="pay" id="bPay">${[["","ยังไม่จ่าย"],["cash","เงินสด"],["transfer","โอน"],["qr","สแกน QR"]].map(([m,l])=>`<button data-m="${m}" aria-pressed="${(draft.paid?draft.method:"")===m}">${l}</button>`).join("")}</div>
     <div class="acts"><button class="go" id="bSave">${exists?"บันทึกบิล":"สร้างบิล"}</button><button class="ghost" id="bView">ดูบิล / ส่ง LINE</button></div>
     <p class="ok" id="bOk"></p></div>`:""}
-  <div class="panel"><h2>${r.occupied?"ผู้เช่า":"ห้องว่าง — ใส่ผู้เช่าใหม่"}</h2>
+  <div class="panel"><h2>${r.occupied?"ผู้เช่า":"ห้องว่าง"}</h2>${r.occupied?"":`<p class="note" style="margin:-6px 0 10px">ใส่ค่าเช่าแล้วกดบันทึก · ถ้ามีคนมาเช่า ใส่ชื่อผู้เช่าด้วย</p>`}
     <label>ชื่อผู้เช่า<input id="rT" value="${esc(r.tenant)}"></label>
     <div class="row2"><label>เบอร์โทร<input id="rP" inputmode="tel" value="${esc(r.phone)}"></label><label>ค่าเช่า (บาท/เดือน)<input id="rR" inputmode="decimal" value="${esc(r.rent||"")}"></label></div>
     <div class="row2"><label>เงินมัดจำ (บาท)<input id="rD" inputmode="decimal" value="${esc(r.deposit||"")}"></label><label>วันเข้าพัก<input id="rIn" type="date" value="${esc(r.moveIn)}"></label></div>
     <label>วันย้ายออก (ถ้ามี)<input id="rOut" type="date" value="${esc(r.moveOut)}"></label>
-    <div class="acts"><button class="go" id="rSave">${r.occupied?"บันทึกข้อมูล":"ให้เช่าห้องนี้"}</button>${r.occupied?`<button class="ghost" id="rLeave">ย้ายออก</button>`:""}</div>
+    <div class="acts"><button class="go" id="rSave">บันทึก</button>${r.occupied?`<button class="ghost" id="rLeave">ย้ายออก</button>`:""}</div>
     <p class="ok" id="rOk"></p>
     ${past.length?`<h3 style="font-size:16px;margin:12px 0 4px">ผู้เช่าเก่า</h3><ul class="past">${past.map(p=>`<li>${esc(p.tenant)} · ${esc(p.moveIn||"?")} ถึง ${esc(p.moveOut||"?")} · มัดจำ ${baht(p.deposit)}</li>`).join("")}</ul>`:""}
   </div>
@@ -214,27 +214,26 @@ async function saveBill(){
   if(draft.eC===""&&draft.wC===""){$("bOk").textContent="ใส่เลขมิเตอร์ล่าสุดก่อนครับ";return}
   draft.rent=num(r.rent);draft.eRate=num(set.eRate);draft.wRate=num(set.wRate);draft.total=calc(draft).total;
   if(draft.paid&&!draft.paidAt)draft.paidAt=todayStr;if(!draft.paid)draft.paidAt="";
-  $("bOk").textContent="กำลังบันทึก…";
+  $("bOk").textContent="กำลังบันทึก… รอสักครู่";
   try{await db.doc("bills/"+bid(r.id,S.month)).set({...draft});
-    if(S.month>=(r.lastM||"")){await db.doc("rooms/"+r.id).set({...r,eLast:draft.eC,wLast:draft.wC,lastM:S.month})}
-    $("bOk").textContent="บันทึกแล้ว ✓";$("bSave").textContent="บันทึกบิล"}catch(e){$("bOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
+    $("bOk").textContent="บันทึกแล้ว ✓";
+    if(S.month>=(r.lastM||"")){db.doc("rooms/"+r.id).set({...r,eLast:draft.eC,wLast:draft.wC,lastM:S.month}).catch(()=>{})}$("bSave").textContent="บันทึกบิล"}catch(e){$("bOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
 }
 async function saveRoom(){
   const r=rooms.find(x=>x.id===S.open);const t=$("rT").value.trim();
   const nr={...r,tenant:t,phone:$("rP").value.trim(),rent:num($("rR").value),deposit:num($("rD").value),moveIn:$("rIn").value,moveOut:$("rOut").value,occupied:!!t};
   if(t&&!nr.moveIn)nr.moveIn=todayStr;
-  $("rOk").textContent="กำลังบันทึก…";
+  $("rOk").textContent="กำลังบันทึก… รอสักครู่";
   try{await db.doc("rooms/"+r.id).set(nr);$("rOk").textContent="บันทึกแล้ว ✓";if(nr.occupied!==r.occupied)setTimeout(()=>{const x=rooms.find(y=>y.id===r.id);if(x){drawSheet(x);$("rOk").textContent="บันทึกแล้ว ✓"}},300)}catch(e){$("rOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
 }
-let leaveArmed=false;
 async function leave(){
   const r=rooms.find(x=>x.id===S.open);
   if(!leaveArmed){leaveArmed=true;$("rLeave").textContent="กดอีกครั้งเพื่อยืนยันย้ายออก";$("rLeave").className="warn";return}
-  leaveArmed=false;
+  leaveArmed=false;$("rLeave").textContent="กำลังบันทึก…";
   const out=$("rOut").value||todayStr;
   const past=[...(r.past||[]),{tenant:r.tenant,phone:r.phone||"",deposit:num(r.deposit),moveIn:r.moveIn||"",moveOut:out}].slice(-20);
   try{await db.doc("rooms/"+r.id).set({...r,tenant:"",phone:"",deposit:0,moveIn:"",moveOut:"",occupied:false,past});
-    setTimeout(()=>{const x=rooms.find(y=>y.id===r.id);x&&drawSheet(x)},300)}catch(e){$("rOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
+    setTimeout(()=>{const x=rooms.find(y=>y.id===r.id);if(x){drawSheet(x);$("rOk").textContent="ย้ายออกแล้ว ✓ ห้องนี้ว่างแล้ว"}},300)}catch(e){$("rOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
 }
 
 /* ---------- PromptPay + bill image ---------- */
