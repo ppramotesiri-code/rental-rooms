@@ -224,7 +224,7 @@ async function saveRoom(){
   const nr={...r,tenant:t,phone:$("rP").value.trim(),rent:num($("rR").value),deposit:num($("rD").value),moveIn:$("rIn").value,moveOut:$("rOut").value,occupied:!!t};
   if(t&&!nr.moveIn)nr.moveIn=todayStr;
   $("rOk").textContent="กำลังบันทึก…";
-  try{await db.doc("rooms/"+r.id).set(nr);$("rOk").textContent="บันทึกแล้ว ✓";if(nr.occupied!==r.occupied)setTimeout(()=>{const x=rooms.find(y=>y.id===r.id);x&&drawSheet(x)},300)}catch(e){$("rOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
+  try{await db.doc("rooms/"+r.id).set(nr);$("rOk").textContent="บันทึกแล้ว ✓";if(nr.occupied!==r.occupied)setTimeout(()=>{const x=rooms.find(y=>y.id===r.id);if(x){drawSheet(x);$("rOk").textContent="บันทึกแล้ว ✓"}},300)}catch(e){$("rOk").textContent="บันทึกไม่ได้ ลองใหม่อีกครั้ง"}
 }
 let leaveArmed=false;
 async function leave(){
