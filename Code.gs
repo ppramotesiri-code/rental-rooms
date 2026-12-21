@@ -2,10 +2,13 @@
 // รหัส PIN ตั้งจากหน้าแอปครั้งแรกที่เปิด (เก็บใน Script Properties)
 // ลืมรหัส: เปิด Apps Script > การตั้งค่าโปรเจ็กต์ > ลบ property ชื่อ PIN แล้วตั้งใหม่จากหน้าแอป
 
+// ไอดีของ Google Sheets ที่ใช้เก็บข้อมูล (เว้นว่างถ้าวางโค้ดนี้ใน Apps Script ของชีตโดยตรง)
+const SHEET_ID = "";
+
 const ROOMS = [["rs","ริมสวน",6],["md","ตึกกลาง",12],["kt","KTS",12]];
 
 function sheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName("data");
   if (!sh) {
     sh = ss.insertSheet("data");
