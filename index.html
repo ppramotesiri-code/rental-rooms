@@ -127,7 +127,7 @@ a.line{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;bor
 
 <div class="ov" id="pinBox" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pinT" style="padding:0 0 20px">
   <div class="sh"><h2 id="pinT">ใส่รหัสเข้าแอป</h2></div>
-  <div class="panel"><label>รหัส PIN<input id="pinIn" type="password" inputmode="numeric" autocomplete="off"></label><p class="ok" id="pinMsg" style="color:var(--late)"></p><button class="go" id="pinGo">เข้าแอป</button></div>
+  <div class="panel"><label>รหัส PIN<input id="pinIn" type="password" inputmode="numeric" autocomplete="off"></label><p class="note">เปิดครั้งแรก: รหัสที่ใส่จะกลายเป็นรหัสของแอป (อย่างน้อย 4 หลัก)</p><p class="ok" id="pinMsg" style="color:var(--late)"></p><button class="go" id="pinGo">เข้าแอป</button></div>
 </div></div>
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -312,7 +312,7 @@ const API=window.RENTAL_API||"";
 function apply(j){rooms=j.rooms||[];bills=j.bills||{};if(j.settings)set={...set,...j.settings};gotRooms=true;render();if(!$("pSet").hidden)fillSet()}
 async function call(body){
   const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...body,pin})});
-  const j=await r.json();if(j.error==="pin"){askPin("รหัสไม่ถูกต้อง");throw new Error("pin")}if(j.error)throw new Error(j.error);apply(j);return j}
+  const j=await r.json();if(j.error==="pin"){askPin("รหัสไม่ถูกต้อง");throw new Error("pin")}if(j.error==="setpin"){askPin("ครั้งแรก: ตั้งรหัสใหม่อย่างน้อย 4 หลัก");throw new Error("pin")}if(j.error)throw new Error(j.error);apply(j);return j}
 async function load(quiet){try{await call({action:"load"})}catch(e){if(!quiet&&e.message!=="pin")$("list").innerHTML=`<p class="msg">โหลดข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่</p>`}}
 db={doc:path=>({set:data=>{const[col,id]=path.split("/");return call({action:"put",col,id,data})}})};
 function askPin(msg){$("pinMsg").textContent=msg||"";$("pinBox").hidden=false;$("pinIn").focus()}

@@ -1,6 +1,6 @@
 // ===== แอปห้องเช่า — ตัวเก็บข้อมูลใน Google Sheets =====
-// 1) เปลี่ยนรหัสด้านล่างเป็นรหัสที่ต้องการ (แนะนำ 6 หลักขึ้นไป)
-const PIN = "ตั้งรหัสตรงนี้";
+// รหัส PIN ตั้งจากหน้าแอปครั้งแรกที่เปิด (เก็บใน Script Properties)
+// ลืมรหัส: เปิด Apps Script > การตั้งค่าโปรเจ็กต์ > ลบ property ชื่อ PIN แล้วตั้งใหม่จากหน้าแอป
 
 const ROOMS = [["rs","ริมสวน",6],["md","ตึกกลาง",12],["kt","KTS",12]];
 
@@ -21,10 +21,17 @@ function sheet_() {
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return out_({error:"bad"}); }
-  if (PIN === "ตั้งรหัสตรงนี้" || String(req.pin) !== String(PIN)) { Utilities.sleep(1500); return out_({error:"pin"}); }
+  const props = PropertiesService.getScriptProperties();
+  const given = String(req.pin || "");
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    let saved = props.getProperty("PIN");
+    if (!saved) {
+      if (given.length < 4) return out_({error:"setpin"});
+      props.setProperty("PIN", given); saved = given;
+    }
+    if (given !== saved) { Utilities.sleep(1500); return out_({error:"pin"}); }
     const sh = sheet_();
     if (req.action === "put") {
       if (!/^(rooms|bills|settings)$/.test(req.col) || !/^[\w-]{1,60}$/.test(req.id) || typeof req.data !== "object") return out_({error:"bad"});
